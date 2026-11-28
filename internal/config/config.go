@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"sync"
 
 	"github.com/sonjek/mouse-stay-up/pkg/config"
 )
@@ -31,6 +32,8 @@ var (
 )
 
 type Config struct {
+	mu sync.RWMutex
+
 	Enabled              bool     `ini:"enabled"`
 	WorkingHoursInterval string   `ini:"working-hours-interval"`
 	WorkingHours         []string `ini:"working-hours,omitempty"`
@@ -65,19 +68,39 @@ func NewConfig() *Config {
 	return appConfig
 }
 
+// IsEnabled reports whether mouse movement is enabled.
+func (c *Config) IsEnabled() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.Enabled
+}
+
+// GetWorkingHoursInterval returns the currently selected working-hours interval.
+func (c *Config) GetWorkingHoursInterval() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.WorkingHoursInterval
+}
+
 func (c *Config) ToggleEnableDisable() {
+	c.mu.Lock()
 	c.Enabled = !c.Enabled
+	c.mu.Unlock()
 
 	saveConfig(c)
 }
 
 func (c *Config) SetWorkingHoursInterval(interval string) {
+	c.mu.Lock()
 	c.WorkingHoursInterval = interval
+	c.mu.Unlock()
 
 	saveConfig(c)
 }
 
 func saveConfig(appConfig *Config) {
+	appConfig.mu.RLock()
+	defer appConfig.mu.RUnlock()
 	if err := config.SaveStructToFile(configFilePath, appConfig); err != nil {
 		fmt.Println(err)
 	}

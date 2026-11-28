@@ -35,7 +35,7 @@ func (c *Controller) MoveMouse(ctx context.Context) {
 		}
 
 		// Check if the application is enabled
-		if !c.conf.Enabled {
+		if !c.conf.IsEnabled() {
 			if !sleepCtx(ctx, timer, 10*time.Second) {
 				return
 			}
@@ -44,7 +44,7 @@ func (c *Controller) MoveMouse(ctx context.Context) {
 
 		// Check if the current time is within working hours.
 		// If not, there is no reason to move the cursor.
-		if !timewindow.IsInWorkingHours(time.Now(), c.conf.WorkingHoursInterval) {
+		if !timewindow.IsInWorkingHours(time.Now(), c.conf.GetWorkingHoursInterval()) {
 			if !sleepCtx(ctx, timer, 1*time.Minute) {
 				return
 			}
