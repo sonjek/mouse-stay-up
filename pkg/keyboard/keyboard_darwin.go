@@ -47,25 +47,26 @@ void enableKeyboard() {
 */
 import "C"
 
+import "sync/atomic"
+
 type Controller struct {
-	KeyboardLocked bool
+	KeyboardLocked atomic.Bool
 	disableChan    chan bool
 }
 
 func NewKeyboardController() *Controller {
 	return &Controller{
-		KeyboardLocked: false,
-		disableChan:    make(chan bool),
+		disableChan: make(chan bool),
 	}
 }
 
 func (c *Controller) LockKeyboard() {
 	// If already locked, do nothing
-	if c.KeyboardLocked {
+	if c.KeyboardLocked.Load() {
 		return
 	}
 
-	c.toggleLockUnlock()
+	c.KeyboardLocked.Store(true)
 
 	if c.disableChan == nil {
 		c.disableChan = make(chan bool)
@@ -85,11 +86,11 @@ func (c *Controller) LockKeyboard() {
 
 func (c *Controller) UnlockKeyboard() {
 	// If already unlocked, do nothing
-	if !c.KeyboardLocked {
+	if !c.KeyboardLocked.Load() {
 		return
 	}
 
-	c.toggleLockUnlock()
+	c.KeyboardLocked.Store(false)
 
 	if c.disableChan != nil {
 		close(c.disableChan)
@@ -99,8 +100,4 @@ func (c *Controller) UnlockKeyboard() {
 	}
 
 	C.enableKeyboard()
-}
-
-func (c *Controller) toggleLockUnlock() {
-	c.KeyboardLocked = !c.KeyboardLocked
 }

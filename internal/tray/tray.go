@@ -120,7 +120,7 @@ func (t *Tray) applyInitialState() {
 	t.updateMovementMenuState()
 	t.updateKeyboardMenuState()
 
-	if item, ok := t.workingHoursMenuItems[t.conf.WorkingHoursInterval]; ok {
+	if item, ok := t.workingHoursMenuItems[t.conf.GetWorkingHoursInterval()]; ok {
 		item.Check()
 	}
 }
@@ -204,7 +204,7 @@ func (t *Tray) updateWorkingHoursChecks(selected string) {
 // updateMovementMenuState synchronises the Enable/Disable menu item visibility
 // and the Working Hours menu state with the current config.
 func (t *Tray) updateMovementMenuState() {
-	if t.conf.Enabled {
+	if t.conf.IsEnabled() {
 		t.mEnable.Hide()
 		t.mDisable.Show()
 		t.mWorkingHours.Enable()
@@ -224,7 +224,7 @@ func (t *Tray) updateKeyboardMenuState() {
 		return
 	}
 
-	if t.keyboardController.KeyboardLocked {
+	if t.keyboardController.Locked() {
 		t.mLockKeyboard.Hide()
 		t.mUnlockKeyboard.Show()
 	} else {
@@ -237,7 +237,7 @@ func (t *Tray) onExit() {
 	if t.cancel != nil {
 		t.cancel()
 	}
-	if t.keyboardController.KeyboardLocked {
+	if t.keyboardController.Locked() {
 		t.keyboardController.UnlockKeyboard()
 	}
 }
