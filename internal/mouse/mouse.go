@@ -2,6 +2,7 @@ package mouse
 
 import (
 	"context"
+	"log"
 	"time"
 
 	"github.com/go-vgo/robotgo"
@@ -58,7 +59,9 @@ func (c *Controller) MoveMouse(ctx context.Context) {
 		if c.lastX == curX && c.lastY == curY {
 			relX := jitter.GetRandomOffset()
 			relY := jitter.GetRandomOffset()
-			robotgo.MoveSmoothRelative(relX, relY)
+			if err := robotgo.MoveSmoothRelative(relX, relY); err != nil {
+				log.Printf("mouse: failed to move cursor: %v", err)
+			}
 		}
 
 		// Update last known mouse position

@@ -5,6 +5,10 @@ package keyboard
 import "C"
 import "fmt"
 
+type Controller struct {
+	KeyboardLocked bool
+}
+
 func NewKeyboardController() *Controller {
 	return &Controller{}
 }

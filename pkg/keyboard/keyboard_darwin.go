@@ -47,6 +47,11 @@ void enableKeyboard() {
 */
 import "C"
 
+type Controller struct {
+	KeyboardLocked bool
+	disableChan    chan bool
+}
+
 func NewKeyboardController() *Controller {
 	return &Controller{
 		KeyboardLocked: false,
