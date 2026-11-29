@@ -7,7 +7,12 @@ import (
 )
 
 // IsInWorkingHours reports whether now falls within the given time window
-// (format "HH:MM-HH:MM"). Equal boundaries mean "all day".
+// (format "HH:MM-HH:MM").
+//
+// A window with start == end is treated as "all day" only when both
+// boundaries are "00:00". Any other equal-boundary window is invalid.
+// A window whose start is later than its end (e.g. "22:00-06:00") wraps
+// midnight and matches times >= start or < end.
 func IsInWorkingHours(now time.Time, timeWindow string) bool {
 	parts := strings.SplitN(timeWindow, "-", 2)
 	if len(parts) != 2 {
@@ -16,7 +21,11 @@ func IsInWorkingHours(now time.Time, timeWindow string) bool {
 	}
 
 	if parts[0] == parts[1] {
-		return true
+		if parts[0] == "00:00" {
+			return true
+		}
+		log.Printf("timewindow: invalid time window (equal boundaries): %q", timeWindow)
+		return false
 	}
 
 	start, ok := parseTimeToMinutes(parts[0])
@@ -31,7 +40,12 @@ func IsInWorkingHours(now time.Time, timeWindow string) bool {
 		return false
 	}
 
-	return minutesSinceMidnight(now) >= start && minutesSinceMidnight(now) < end
+	minutes := minutesSinceMidnight(now)
+	if start < end {
+		return minutes >= start && minutes < end
+	}
+	// Window wraps midnight (e.g. "22:00-06:00").
+	return minutes >= start || minutes < end
 }
 
 // minutesSinceMidnight returns the number of minutes elapsed since midnight
