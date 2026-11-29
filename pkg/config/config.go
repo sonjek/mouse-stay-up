@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -37,7 +38,7 @@ func GetConfigFilePath(appName, configFileName string) (string, error) {
 // SaveStructToFile saves the struct atomically (temp file + rename).
 func SaveStructToFile(configFilePath string, config any) error {
 	if configFilePath == "" {
-		return fmt.Errorf("config file path is empty")
+		return errors.New("config file path is empty")
 	}
 
 	dir := filepath.Dir(configFilePath)
@@ -55,10 +56,10 @@ func SaveStructToFile(configFilePath string, config any) error {
 		return fmt.Errorf("error creating temp config file: %w", err)
 	}
 	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath)
+	defer func() { _ = os.Remove(tmpPath) }()
 
 	if _, err := cfg.WriteTo(tmp); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return fmt.Errorf("error writing config to temp file: %w", err)
 	}
 	if err := tmp.Close(); err != nil {

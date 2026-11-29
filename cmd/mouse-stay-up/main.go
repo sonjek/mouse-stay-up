@@ -16,7 +16,7 @@ func main() {
 
 	conf, err := config.NewConfig()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "mouse-stay-up:", err)
+		_, _ = fmt.Fprintln(os.Stderr, "mouse-stay-up:", err)
 		os.Exit(1)
 	}
 

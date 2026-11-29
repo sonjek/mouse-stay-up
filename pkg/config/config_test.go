@@ -102,7 +102,9 @@ func TestLoadFileToStructIgnoresStaleWorkingHoursKey(t *testing.T) {
 	path := filepath.Join(dir, "config.conf")
 
 	// A config written by an older version still carries the working-hours key.
-	stale := "[DEFAULT]\nenabled = true\nworking-hours-interval = 09:00-19:00\nworking-hours = 08:00-18:00,09:00-19:00\n"
+	stale := "[DEFAULT]\nenabled = true\n" +
+		"working-hours-interval = 09:00-19:00\n" +
+		"working-hours = 08:00-18:00,09:00-19:00\n"
 	if err := os.WriteFile(path, []byte(stale), 0o600); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
@@ -111,7 +113,7 @@ func TestLoadFileToStructIgnoresStaleWorkingHoursKey(t *testing.T) {
 	if !LoadFileToStruct(path, &got) {
 		t.Fatal("LoadFileToStruct returned false")
 	}
-	if got.Enabled != true || got.WorkingHoursInterval != "09:00-19:00" {
+	if !got.Enabled || got.WorkingHoursInterval != "09:00-19:00" {
 		t.Errorf("loaded = %+v, want enabled=true interval=09:00-19:00", got)
 	}
 }
