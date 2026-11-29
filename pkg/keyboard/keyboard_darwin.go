@@ -8,14 +8,18 @@ package keyboard
 #include <Cocoa/Cocoa.h>
 #include <Quartz/Quartz.h>
 
-static CFMachPortRef eventTap;
-static CFRunLoopSourceRef runLoopSource;
+static CFMachPortRef eventTap = NULL;
+static CFRunLoopSourceRef runLoopSource = NULL;
+static CFRunLoopRef gRunLoop = NULL;
 
 CGEventRef myCGEventCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *refcon) {
     return NULL; // Block all keyboard events
 }
 
-void disableKeyboard() {
+// Creates the tap and run-loop source on the current thread, returns 0 on
+// success, 1 on failure. Does not run the loop — caller must invoke
+// runEventLoop() on the same thread.
+int createEventTap() {
     eventTap = CGEventTapCreate(
         kCGHIDEventTap,
         kCGHeadInsertEventTap,
@@ -24,80 +28,119 @@ void disableKeyboard() {
         myCGEventCallback,
         NULL
     );
-
     if (!eventTap) {
         fprintf(stderr, "Failed to create event tap\n");
-        exit(1);
+        return 1;
     }
 
     runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0);
-    CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, kCFRunLoopCommonModes);
+    if (!runLoopSource) {
+        fprintf(stderr, "Failed to create run loop source\n");
+        CFRelease(eventTap);
+        eventTap = NULL;
+        return 1;
+    }
+
+    gRunLoop = CFRunLoopGetCurrent();
+    CFRunLoopAddSource(gRunLoop, runLoopSource, kCFRunLoopCommonModes);
     CGEventTapEnable(eventTap, true);
+    return 0;
+}
+
+void runEventLoop() {
     CFRunLoopRun();
 }
 
-void enableKeyboard() {
+// Safe to call from any thread.
+void stopKeyboardLock() {
     if (eventTap) {
         CGEventTapEnable(eventTap, false);
-        CFRunLoopRemoveSource(CFRunLoopGetCurrent(), runLoopSource, kCFRunLoopCommonModes);
-        CFRelease(runLoopSource);
-        CFRelease(eventTap);
     }
+    if (gRunLoop) {
+        CFRunLoopStop(gRunLoop);
+    }
+}
+
+// Must be called on the same thread that ran runEventLoop().
+void cleanupEventTap() {
+    if (gRunLoop && runLoopSource) {
+        CFRunLoopRemoveSource(gRunLoop, runLoopSource, kCFRunLoopCommonModes);
+    }
+    if (runLoopSource) {
+        CFRelease(runLoopSource);
+        runLoopSource = NULL;
+    }
+    if (eventTap) {
+        CFRelease(eventTap);
+        eventTap = NULL;
+    }
+    gRunLoop = NULL;
 }
 */
 import "C"
 
-import "sync/atomic"
+import (
+	"log"
+	"runtime"
+	"sync"
+	"sync/atomic"
+)
 
 type Controller struct {
 	KeyboardLocked atomic.Bool
-	disableChan    chan bool
+	mu             sync.Mutex
+	started        chan int
+	done           chan struct{}
 }
 
 func NewKeyboardController() *Controller {
-	return &Controller{
-		disableChan: make(chan bool),
-	}
+	return &Controller{}
 }
 
 func (c *Controller) LockKeyboard() {
-	// If already locked, do nothing
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
 	if c.KeyboardLocked.Load() {
 		return
 	}
 
 	c.KeyboardLocked.Store(true)
-
-	if c.disableChan == nil {
-		c.disableChan = make(chan bool)
-	}
+	c.started = make(chan int, 1)
+	c.done = make(chan struct{})
 
 	go func() {
-		for {
-			select {
-			case <-c.disableChan:
-				return
-			default:
-				C.disableKeyboard()
-			}
+		// The Cocoa run loop is thread-specific, so pin this goroutine to a
+		// single OS thread.
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		defer close(c.done)
+
+		if rc := C.createEventTap(); rc != 0 {
+			c.started <- int(rc)
+			return
 		}
+		c.started <- 0
+
+		C.runEventLoop()
+		C.cleanupEventTap()
 	}()
+
+	if rc := <-c.started; rc != 0 {
+		c.KeyboardLocked.Store(false)
+		log.Print("keyboard: failed to start keyboard lock")
+	}
 }
 
 func (c *Controller) UnlockKeyboard() {
-	// If already unlocked, do nothing
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
 	if !c.KeyboardLocked.Load() {
 		return
 	}
 
 	c.KeyboardLocked.Store(false)
-
-	if c.disableChan != nil {
-		close(c.disableChan)
-
-		// Reset the channel to indicate it has been closed
-		c.disableChan = nil
-	}
-
-	C.enableKeyboard()
+	C.stopKeyboardLock()
+	<-c.done
 }
