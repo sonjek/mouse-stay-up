@@ -132,6 +132,9 @@ func (t *Tray) runEventLoop() {
 	for {
 		select {
 		case <-t.ctx.Done():
+			// The process received SIGINT/SIGTERM: exit the tray event
+			// loop so Run() returns and onExit unlocks the keyboard.
+			systray.Quit()
 			return
 
 		case <-t.mEnable.ClickedCh:
