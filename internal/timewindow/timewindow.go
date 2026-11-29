@@ -1,44 +1,51 @@
 package timewindow
 
 import (
-	"log"
+	"fmt"
 	"strings"
 	"time"
 )
 
-// IsInWorkingHours reports whether now falls within the given time window
-// (format "HH:MM-HH:MM").
-//
-// A window with start == end is treated as "all day" only when both
-// boundaries are "00:00". Any other equal-boundary window is invalid.
-// A window whose start is later than its end (e.g. "22:00-06:00") wraps
-// midnight and matches times >= start or < end.
-func IsInWorkingHours(now time.Time, timeWindow string) bool {
+// ValidateTimeWindow returns an error describing the first problem found, or nil if valid.
+func ValidateTimeWindow(timeWindow string) error {
 	parts := strings.SplitN(timeWindow, "-", 2)
 	if len(parts) != 2 {
-		log.Printf("timewindow: invalid time window format: %q", timeWindow)
-		return false
+		return fmt.Errorf("invalid time window format: %q", timeWindow)
 	}
 
 	if parts[0] == parts[1] {
 		if parts[0] == "00:00" {
-			return true
+			return nil
 		}
-		log.Printf("timewindow: invalid time window (equal boundaries): %q", timeWindow)
+		return fmt.Errorf("invalid time window (equal boundaries): %q", timeWindow)
+	}
+
+	if _, ok := parseTimeToMinutes(parts[0]); !ok {
+		return fmt.Errorf("invalid start time: %q", parts[0])
+	}
+
+	if _, ok := parseTimeToMinutes(parts[1]); !ok {
+		return fmt.Errorf("invalid end time: %q", parts[1])
+	}
+
+	return nil
+}
+
+// IsInWorkingHours reports whether now falls within timeWindow ("HH:MM-HH:MM"). Invalid windows return false.
+func IsInWorkingHours(now time.Time, timeWindow string) bool {
+	if err := ValidateTimeWindow(timeWindow); err != nil {
 		return false
 	}
 
-	start, ok := parseTimeToMinutes(parts[0])
-	if !ok {
-		log.Printf("timewindow: invalid start time: %q", parts[0])
-		return false
+	parts := strings.SplitN(timeWindow, "-", 2)
+
+	if parts[0] == parts[1] {
+		// Only 00:00-00:00 reaches here.
+		return true
 	}
 
-	end, ok := parseTimeToMinutes(parts[1])
-	if !ok {
-		log.Printf("timewindow: invalid end time: %q", parts[1])
-		return false
-	}
+	start, _ := parseTimeToMinutes(parts[0])
+	end, _ := parseTimeToMinutes(parts[1])
 
 	minutes := minutesSinceMidnight(now)
 	if start < end {
