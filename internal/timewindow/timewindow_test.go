@@ -84,3 +84,31 @@ func TestParseHHMM(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateTimeWindow(t *testing.T) {
+	tests := []struct {
+		name    string
+		window  string
+		wantErr bool
+	}{
+		{"FullDay", "00:00-00:00", false},
+		{"Normal", windowFromNineToEighteen, false},
+		{"Overnight", "22:00-06:00", false},
+		{"MissingSeparator", "invalid", true},
+		{"EqualBoundariesNotMidnight", "08:00-08:00", true},
+		{"InvalidStart", "xx:00-19:00", true},
+		{"InvalidEnd", "09:00-yy:00", true},
+		{"EmptyStart", "-19:00", true},
+		{"EmptyEnd", "09:00-", true},
+		{"Empty", "", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateTimeWindow(tt.window)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ValidateTimeWindow(%q) error = %v, wantErr %v", tt.window, err, tt.wantErr)
+			}
+		})
+	}
+}

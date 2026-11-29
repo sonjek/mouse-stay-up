@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/sonjek/mouse-stay-up/internal/timewindow"
 	"github.com/sonjek/mouse-stay-up/pkg/config"
 )
 
@@ -62,6 +63,11 @@ func NewConfig() (*Config, error) {
 		if err := saveConfig(appConfig); err != nil {
 			return nil, err
 		}
+	}
+
+	// Validate once at startup, not on every iteration.
+	if err := timewindow.ValidateTimeWindow(appConfig.WorkingHoursInterval); err != nil {
+		return nil, fmt.Errorf("invalid working-hours interval: %w", err)
 	}
 
 	return appConfig, nil
