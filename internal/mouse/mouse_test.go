@@ -95,3 +95,71 @@ func TestMoveWithRetry(t *testing.T) {
 		}
 	})
 }
+
+func TestMoveIfIdle(t *testing.T) {
+	t.Run("no move when position changed since last run", func(t *testing.T) {
+		calls := 0
+		moveCalled := false
+		location := func() (int, int) {
+			calls++
+			return 10, 20
+		}
+		move := func(_, _ int) error {
+			moveCalled = true
+			return nil
+		}
+		gotX, gotY := moveIfIdle(location, move, 0, 0)
+		if moveCalled {
+			t.Error("move called, want no move (position changed)")
+		}
+		if calls != 1 {
+			t.Errorf("location called %d times, want 1", calls)
+		}
+		if gotX != 10 || gotY != 20 {
+			t.Errorf("moveIfIdle() = (%d, %d), want (10, 20)", gotX, gotY)
+		}
+	})
+
+	t.Run("re-reads position after successful move", func(t *testing.T) {
+		positions := [][2]int{{10, 10}, {12, 10}}
+		calls := 0
+		moveCalled := false
+		location := func() (int, int) {
+			p := positions[calls]
+			calls++
+			return p[0], p[1]
+		}
+		move := func(_, _ int) error {
+			moveCalled = true
+			return nil
+		}
+		gotX, gotY := moveIfIdle(location, move, 10, 10)
+		if !moveCalled {
+			t.Error("move not called, want move (position unchanged)")
+		}
+		if calls != 2 {
+			t.Errorf("location called %d times, want 2", calls)
+		}
+		if gotX != 12 || gotY != 10 {
+			t.Errorf("moveIfIdle() = (%d, %d), want (12, 10)", gotX, gotY)
+		}
+	})
+
+	t.Run("does not re-read after failed move", func(t *testing.T) {
+		calls := 0
+		location := func() (int, int) {
+			calls++
+			return 10, 10
+		}
+		move := func(_, _ int) error {
+			return errors.New("rejected")
+		}
+		gotX, gotY := moveIfIdle(location, move, 10, 10)
+		if calls != 1 {
+			t.Errorf("location called %d times, want 1", calls)
+		}
+		if gotX != 10 || gotY != 10 {
+			t.Errorf("moveIfIdle() = (%d, %d), want (10, 10)", gotX, gotY)
+		}
+	})
+}

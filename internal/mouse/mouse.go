@@ -55,24 +55,32 @@ func (c *Controller) MoveMouse(ctx context.Context) {
 			continue
 		}
 
-		// Get current mouse position
-		curX, curY := robotgo.Location()
-
-		// Check if the mouse position has changed since the previous run
-		// If position has not changed, then move the cursor randomly (between -8px and 8px)
-		if c.lastX == curX && c.lastY == curY {
-			relX, relY := randomOffset(jitter.GetRandomOffset)
-			moveWithRetry(moveCursor, relX, relY)
-		}
+		// Get current mouse position (once per iteration)
+		curX, curY := moveIfIdle(robotgo.Location, moveCursor, c.lastX, c.lastY)
 
 		// Update last known mouse position
-		c.lastX, c.lastY = robotgo.Location()
+		c.lastX, c.lastY = curX, curY
 
 		// Sleep for a random duration for rendomizing the mouse movement delay
 		if !sleepCtx(ctx, timer, jitter.GetRandomSleepDuration()) {
 			return
 		}
 	}
+}
+
+// moveIfIdle reads the cursor position once per iteration and moves the cursor
+// if it hasn't changed since the previous run. It returns the (possibly updated)
+// position. location and move are injected for testing.
+func moveIfIdle(location func() (int, int), move func(int, int) error, lastX, lastY int) (curX, curY int) {
+	curX, curY = location()
+	if lastX == curX && lastY == curY {
+		relX, relY := randomOffset(jitter.GetRandomOffset)
+		if moveWithRetry(move, relX, relY) {
+			// Cursor moved: re-read the position
+			curX, curY = location()
+		}
+	}
+	return curX, curY
 }
 
 // moveCursor moves the cursor relatively by (relX, relY).
