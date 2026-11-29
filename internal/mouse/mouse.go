@@ -61,25 +61,8 @@ func (c *Controller) MoveMouse(ctx context.Context) {
 		// Check if the mouse position has changed since the previous run
 		// If position has not changed, then move the cursor randomly (between -8px and 8px)
 		if c.lastX == curX && c.lastY == curY {
-			relX, relY := jitter.GetRandomOffset(), jitter.GetRandomOffset()
-			// Guarantee at least one axis is non-zero so the cursor actually moves.
-			for relX == 0 && relY == 0 {
-				relX, relY = jitter.GetRandomOffset(), jitter.GetRandomOffset()
-			}
-			// If the move is rejected (e.g. cursor at the screen edge), retry with a
-			// smaller offset.
-			for attempt := 0; attempt < maxMoveAttempts; attempt++ {
-				if err := robotgo.MoveSmoothRelative(relX, relY); err != nil {
-					log.Printf("mouse: failed to move cursor (attempt %d): %v", attempt+1, err)
-					relX /= 2
-					relY /= 2
-					if relX == 0 && relY == 0 {
-						break
-					}
-					continue
-				}
-				break
-			}
+			relX, relY := randomOffset(jitter.GetRandomOffset)
+			moveWithRetry(moveCursor, relX, relY)
 		}
 
 		// Update last known mouse position
@@ -90,6 +73,41 @@ func (c *Controller) MoveMouse(ctx context.Context) {
 			return
 		}
 	}
+}
+
+// moveCursor moves the cursor relatively by (relX, relY).
+func moveCursor(relX, relY int) error {
+	return robotgo.MoveSmoothRelative(relX, relY)
+}
+
+// randomOffset returns a random offset guaranteed to have at least one non-zero
+// axis, so the cursor actually moves. randOffset is the source of random values
+// (jitter.GetRandomOffset in production).
+func randomOffset(randOffset func() int) (int, int) {
+	relX, relY := randOffset(), randOffset()
+	for relX == 0 && relY == 0 {
+		relX, relY = randOffset(), randOffset()
+	}
+	return relX, relY
+}
+
+// moveWithRetry attempts to move the cursor by (relX, relY). On each failure
+// (e.g. cursor at the screen edge) the offset is halved and the move is retried,
+// up to maxMoveAttempts attempts. It returns true if the move succeeded.
+func moveWithRetry(move func(int, int) error, relX, relY int) bool {
+	for attempt := 0; attempt < maxMoveAttempts; attempt++ {
+		if err := move(relX, relY); err != nil {
+			log.Printf("mouse: failed to move cursor (attempt %d): %v", attempt+1, err)
+			relX /= 2
+			relY /= 2
+			if relX == 0 && relY == 0 {
+				return false
+			}
+			continue
+		}
+		return true
+	}
+	return false
 }
 
 // sleepCtx blocks for the given duration or until ctx is cancelled.
