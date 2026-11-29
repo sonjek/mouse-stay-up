@@ -11,6 +11,10 @@ import (
 	"github.com/sonjek/mouse-stay-up/internal/timewindow"
 )
 
+// maxMoveAttempts is the maximum number of move attempts per iteration.
+// On each failed attempt (e.g. cursor at the screen edge) the offset is halved.
+const maxMoveAttempts = 3
+
 type Controller struct {
 	conf         *config.Config
 	lastX, lastY int
@@ -57,10 +61,24 @@ func (c *Controller) MoveMouse(ctx context.Context) {
 		// Check if the mouse position has changed since the previous run
 		// If position has not changed, then move the cursor randomly (between -8px and 8px)
 		if c.lastX == curX && c.lastY == curY {
-			relX := jitter.GetRandomOffset()
-			relY := jitter.GetRandomOffset()
-			if err := robotgo.MoveSmoothRelative(relX, relY); err != nil {
-				log.Printf("mouse: failed to move cursor: %v", err)
+			relX, relY := jitter.GetRandomOffset(), jitter.GetRandomOffset()
+			// Guarantee at least one axis is non-zero so the cursor actually moves.
+			for relX == 0 && relY == 0 {
+				relX, relY = jitter.GetRandomOffset(), jitter.GetRandomOffset()
+			}
+			// If the move is rejected (e.g. cursor at the screen edge), retry with a
+			// smaller offset.
+			for attempt := 0; attempt < maxMoveAttempts; attempt++ {
+				if err := robotgo.MoveSmoothRelative(relX, relY); err != nil {
+					log.Printf("mouse: failed to move cursor (attempt %d): %v", attempt+1, err)
+					relX /= 2
+					relY /= 2
+					if relX == 0 && relY == 0 {
+						break
+					}
+					continue
+				}
+				break
 			}
 		}
 
