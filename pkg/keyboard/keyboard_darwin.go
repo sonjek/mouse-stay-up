@@ -128,7 +128,7 @@ func (c *Controller) LockKeyboard() {
 
 	if rc := <-c.started; rc != 0 {
 		c.KeyboardLocked.Store(false)
-		log.Printf("keyboard: failed to start keyboard lock")
+		log.Print("keyboard: failed to start keyboard lock")
 	}
 }
 
