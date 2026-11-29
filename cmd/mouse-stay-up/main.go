@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"os"
 
 	"github.com/sonjek/mouse-stay-up/internal/config"
 	"github.com/sonjek/mouse-stay-up/internal/mouse"
@@ -11,7 +13,13 @@ import (
 
 func main() {
 	ctx := context.Background()
-	conf := config.NewConfig()
+
+	conf, err := config.NewConfig()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "mouse-stay-up:", err)
+		os.Exit(1)
+	}
+
 	mc := mouse.NewController(conf)
 	kc := keyboard.NewController()
 	trayIcon := tray.NewTray(ctx, mc, kc, conf)

@@ -100,7 +100,7 @@ func (t *Tray) setupMenu() {
 	t.mEnable = systray.AddMenuItem("Enable movement", "Enable mouse movement")
 	t.mDisable = systray.AddMenuItem("Disable movement", "Disable mouse movement")
 	t.mWorkingHours = systray.AddMenuItem("Working hours", "Select a range of working hours")
-	for _, hours := range t.conf.WorkingHours {
+	for _, hours := range t.conf.GetWorkingHours() {
 		t.workingHoursMenuItems[hours] = t.mWorkingHours.AddSubMenuItem(hours, hours)
 	}
 
@@ -135,15 +135,21 @@ func (t *Tray) runEventLoop() {
 			return
 
 		case <-t.mEnable.ClickedCh:
-			t.conf.ToggleEnableDisable()
+			if err := t.conf.ToggleEnableDisable(); err != nil {
+				log.Printf("tray: %v", err)
+			}
 			t.updateMovementMenuState()
 
 		case <-t.mDisable.ClickedCh:
-			t.conf.ToggleEnableDisable()
+			if err := t.conf.ToggleEnableDisable(); err != nil {
+				log.Printf("tray: %v", err)
+			}
 			t.updateMovementMenuState()
 
 		case interval := <-workingHoursClicks:
-			t.conf.SetWorkingHoursInterval(interval)
+			if err := t.conf.SetWorkingHoursInterval(interval); err != nil {
+				log.Printf("tray: %v", err)
+			}
 			t.updateWorkingHoursChecks(interval)
 
 		case <-t.mLockKeyboard.ClickedCh:

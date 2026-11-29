@@ -22,6 +22,7 @@ const (
 var (
 	configFilePath string
 
+	// workingHours is the selectable working-hours intervals, defined in code (not persisted).
 	workingHours = []string{
 		workingHours08_18,
 		workingHours09_19,
@@ -34,38 +35,36 @@ var (
 type Config struct {
 	mu sync.RWMutex
 
-	Enabled              bool     `ini:"enabled"`
-	WorkingHoursInterval string   `ini:"working-hours-interval"`
-	WorkingHours         []string `ini:"working-hours,omitempty"`
+	Enabled              bool   `ini:"enabled"`
+	WorkingHoursInterval string `ini:"working-hours-interval"`
 }
 
-func init() {
-	// Create a folder to save the config file if it doesn't exist yet
+// NewConfig loads the config from disk, or creates and saves a default one.
+func NewConfig() (*Config, error) {
 	if err := config.CreateConfigFolder(appName); err != nil {
-		fmt.Println(err)
+		return nil, err
 	}
 
-	// Calculate the configuration file path for saving when app parameters change
-	configFilePath = config.GetConfigFilePath(appName, configFileName)
-}
+	path, err := config.GetConfigFilePath(appName, configFileName)
+	if err != nil {
+		return nil, err
+	}
+	configFilePath = path
 
-func NewConfig() *Config {
-	// Define the default Config struct
 	appConfig := &Config{
 		Enabled:              true,
 		WorkingHoursInterval: workingHours10_19,
-		WorkingHours:         workingHours,
 	}
 
-	// Restores the configuration from disk if it exists
 	isRestored := config.LoadFileToStruct(configFilePath, appConfig)
 
-	// Saves the struct to an configuration file if it doesn't exist yet
 	if !isRestored {
-		saveConfig(appConfig)
+		if err := saveConfig(appConfig); err != nil {
+			return nil, err
+		}
 	}
 
-	return appConfig
+	return appConfig, nil
 }
 
 // IsEnabled reports whether mouse movement is enabled.
@@ -82,26 +81,32 @@ func (c *Config) GetWorkingHoursInterval() string {
 	return c.WorkingHoursInterval
 }
 
-func (c *Config) ToggleEnableDisable() {
+// GetWorkingHours returns the selectable working-hours intervals.
+func (c *Config) GetWorkingHours() []string {
+	return append([]string(nil), workingHours...)
+}
+
+func (c *Config) ToggleEnableDisable() error {
 	c.mu.Lock()
 	c.Enabled = !c.Enabled
 	c.mu.Unlock()
 
-	saveConfig(c)
+	return saveConfig(c)
 }
 
-func (c *Config) SetWorkingHoursInterval(interval string) {
+func (c *Config) SetWorkingHoursInterval(interval string) error {
 	c.mu.Lock()
 	c.WorkingHoursInterval = interval
 	c.mu.Unlock()
 
-	saveConfig(c)
+	return saveConfig(c)
 }
 
-func saveConfig(appConfig *Config) {
+func saveConfig(appConfig *Config) error {
 	appConfig.mu.RLock()
 	defer appConfig.mu.RUnlock()
 	if err := config.SaveStructToFile(configFilePath, appConfig); err != nil {
-		fmt.Println(err)
+		return fmt.Errorf("error saving config: %w", err)
 	}
+	return nil
 }
