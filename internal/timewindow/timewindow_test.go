@@ -23,6 +23,13 @@ func TestIsInWorkingHours(t *testing.T) {
 		{"InvalidFormat", time.Now(), "invalid", false},
 		{"InvalidStart", time.Now(), "xx:00-19:00", false},
 		{"InvalidEnd", time.Now(), "09:00-yy:00", false},
+		{"OvernightStart", time.Date(2024, 4, 7, 22, 30, 0, 0, time.UTC), "22:00-06:00", true},
+		{"OvernightEnd", time.Date(2024, 4, 7, 5, 59, 0, 0, time.UTC), "22:00-06:00", true},
+		{"OvernightMiddle", time.Date(2024, 4, 7, 12, 0, 0, 0, time.UTC), "22:00-06:00", false},
+		{"OvernightAtStart", time.Date(2024, 4, 7, 22, 0, 0, 0, time.UTC), "22:00-06:00", true},
+		{"OvernightAtEnd", time.Date(2024, 4, 7, 6, 0, 0, 0, time.UTC), "22:00-06:00", false},
+		{"EqualBoundariesNotMidnight", time.Now(), "08:00-08:00", false},
+		{"EqualBoundariesMidnight", time.Now(), "00:00-00:00", true},
 	}
 
 	for _, tt := range tests {
