@@ -83,8 +83,8 @@ func moveCursor(relX, relY int) error {
 // randomOffset returns a random offset guaranteed to have at least one non-zero
 // axis, so the cursor actually moves. randOffset is the source of random values
 // (jitter.GetRandomOffset in production).
-func randomOffset(randOffset func() int) (int, int) {
-	relX, relY := randOffset(), randOffset()
+func randomOffset(randOffset func() int) (relX, relY int) {
+	relX, relY = randOffset(), randOffset()
 	for relX == 0 && relY == 0 {
 		relX, relY = randOffset(), randOffset()
 	}
@@ -95,7 +95,7 @@ func randomOffset(randOffset func() int) (int, int) {
 // (e.g. cursor at the screen edge) the offset is halved and the move is retried,
 // up to maxMoveAttempts attempts. It returns true if the move succeeded.
 func moveWithRetry(move func(int, int) error, relX, relY int) bool {
-	for attempt := 0; attempt < maxMoveAttempts; attempt++ {
+	for attempt := range maxMoveAttempts {
 		if err := move(relX, relY); err != nil {
 			log.Printf("mouse: failed to move cursor (attempt %d): %v", attempt+1, err)
 			relX /= 2

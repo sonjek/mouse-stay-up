@@ -26,7 +26,7 @@ func TestRandomOffset(t *testing.T) {
 func TestMoveWithRetry(t *testing.T) {
 	t.Run("returns true on first success", func(t *testing.T) {
 		calls := 0
-		ok := moveWithRetry(func(relX, relY int) error {
+		ok := moveWithRetry(func(_, _ int) error {
 			calls++
 			return nil
 		}, 8, -4)
@@ -58,14 +58,15 @@ func TestMoveWithRetry(t *testing.T) {
 		}
 		for i, w := range want {
 			if calls[i] != w {
-				t.Errorf("attempt %d: move called with (%d, %d), want (%d, %d)", i+1, calls[i][0], calls[i][1], w[0], w[1])
+				t.Errorf("attempt %d: move called with (%d, %d), want (%d, %d)",
+					i+1, calls[i][0], calls[i][1], w[0], w[1])
 			}
 		}
 	})
 
 	t.Run("stops early when offsets halve to zero", func(t *testing.T) {
 		calls := 0
-		ok := moveWithRetry(func(relX, relY int) error {
+		ok := moveWithRetry(func(_, _ int) error {
 			calls++
 			return errors.New("rejected")
 		}, 2, 2)
@@ -81,7 +82,7 @@ func TestMoveWithRetry(t *testing.T) {
 
 	t.Run("gives up after maxMoveAttempts", func(t *testing.T) {
 		calls := 0
-		ok := moveWithRetry(func(relX, relY int) error {
+		ok := moveWithRetry(func(_, _ int) error {
 			calls++
 			return errors.New("rejected")
 		}, 8, 8)
