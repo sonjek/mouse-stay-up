@@ -1,8 +1,10 @@
 package mouse
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestRandomOffset(t *testing.T) {
@@ -160,6 +162,37 @@ func TestMoveIfIdle(t *testing.T) {
 		}
 		if gotX != 10 || gotY != 10 {
 			t.Errorf("moveIfIdle() = (%d, %d), want (10, 10)", gotX, gotY)
+		}
+	})
+}
+
+func TestSleepCtx(t *testing.T) {
+	t.Run("returns true after duration elapses", func(t *testing.T) {
+		start := time.Now()
+		if !sleepCtx(context.Background(), 20*time.Millisecond) {
+			t.Error("sleepCtx() = false, want true")
+		}
+		if elapsed := time.Since(start); elapsed < 20*time.Millisecond {
+			t.Errorf("sleepCtx() returned after %v, want at least 20ms", elapsed)
+		}
+	})
+
+	t.Run("returns false when context is cancelled", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if sleepCtx(ctx, time.Hour) {
+			t.Error("sleepCtx() = true, want false")
+		}
+	})
+
+	t.Run("returns false when context is cancelled mid-sleep", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() {
+			time.Sleep(10 * time.Millisecond)
+			cancel()
+		}()
+		if sleepCtx(ctx, time.Hour) {
+			t.Error("sleepCtx() = true, want false")
 		}
 	})
 }

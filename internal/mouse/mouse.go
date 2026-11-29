@@ -27,10 +27,6 @@ func NewController(conf *config.Config) *Controller {
 }
 
 func (c *Controller) MoveMouse(ctx context.Context) {
-	timer := time.NewTimer(0)
-	defer timer.Stop()
-	<-timer.C // prepare timer for Reset inside sleepCtx
-
 	for {
 		select {
 		case <-ctx.Done():
@@ -40,7 +36,7 @@ func (c *Controller) MoveMouse(ctx context.Context) {
 
 		// Check if the application is enabled
 		if !c.conf.IsEnabled() {
-			if !sleepCtx(ctx, timer, 10*time.Second) {
+			if !sleepCtx(ctx, 10*time.Second) {
 				return
 			}
 			continue
@@ -49,7 +45,7 @@ func (c *Controller) MoveMouse(ctx context.Context) {
 		// Check if the current time is within working hours.
 		// If not, there is no reason to move the cursor.
 		if !timewindow.IsInWorkingHours(time.Now(), c.conf.GetWorkingHoursInterval()) {
-			if !sleepCtx(ctx, timer, 1*time.Minute) {
+			if !sleepCtx(ctx, 1*time.Minute) {
 				return
 			}
 			continue
@@ -62,7 +58,7 @@ func (c *Controller) MoveMouse(ctx context.Context) {
 		c.lastX, c.lastY = curX, curY
 
 		// Sleep for a random duration for rendomizing the mouse movement delay
-		if !sleepCtx(ctx, timer, jitter.GetRandomSleepDuration()) {
+		if !sleepCtx(ctx, jitter.GetRandomSleepDuration()) {
 			return
 		}
 	}
@@ -120,15 +116,13 @@ func moveWithRetry(move func(int, int) error, relX, relY int) bool {
 
 // sleepCtx blocks for the given duration or until ctx is cancelled.
 // Returns true if sleep completed normally, false if the context was cancelled.
-func sleepCtx(ctx context.Context, t *time.Timer, d time.Duration) bool {
-	t.Reset(d)
+func sleepCtx(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
 	select {
 	case <-ctx.Done():
-		if !t.Stop() {
-			<-t.C
-		}
 		return false
-	case <-t.C:
+	case <-timer.C:
 		return true
 	}
 }
