@@ -7,12 +7,22 @@ package keyboard
 #cgo LDFLAGS: -framework Cocoa -framework Quartz
 #include <Cocoa/Cocoa.h>
 #include <Quartz/Quartz.h>
+#include <stdatomic.h>
 
 static CFMachPortRef eventTap = NULL;
 static CFRunLoopSourceRef runLoopSource = NULL;
 static CFRunLoopRef gRunLoop = NULL;
+static atomic_bool lockActive = false;
 
 CGEventRef myCGEventCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *refcon) {
+    // macOS disables a tap on timeout or certain user input. Re-enable it while
+    // the lock is active, otherwise the keyboard silently unlocks.
+    if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
+        if (atomic_load(&lockActive) && eventTap) {
+            CGEventTapEnable(eventTap, true);
+        }
+        return event;
+    }
     return NULL; // Block all keyboard events
 }
 
@@ -44,6 +54,7 @@ int createEventTap() {
     gRunLoop = CFRunLoopGetCurrent();
     CFRunLoopAddSource(gRunLoop, runLoopSource, kCFRunLoopCommonModes);
     CGEventTapEnable(eventTap, true);
+    atomic_store(&lockActive, true);
     return 0;
 }
 
@@ -53,6 +64,7 @@ void runEventLoop() {
 
 // Safe to call from any thread.
 void stopKeyboardLock() {
+    atomic_store(&lockActive, false);
     if (eventTap) {
         CGEventTapEnable(eventTap, false);
     }
