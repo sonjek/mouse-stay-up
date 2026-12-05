@@ -47,6 +47,7 @@ func TestNewConfigKeepsUnparsableFile(t *testing.T) {
 		t.Fatal("NewConfig: expected error for unparsable config, got nil")
 	}
 
+	// #nosec G304 -- path is a test-controlled temp dir
 	got, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

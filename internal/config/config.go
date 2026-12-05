@@ -69,6 +69,8 @@ func NewConfig() (*Config, error) {
 		}
 	case err != nil:
 		return nil, fmt.Errorf("%s: %w", configFilePath, err)
+	default:
+		// err == nil: config loaded successfully
 	}
 
 	// Validate once at startup, not on every iteration.
