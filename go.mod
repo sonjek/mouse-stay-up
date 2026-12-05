@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	fyne.io/systray v1.12.2
 	github.com/adrg/xdg v0.5.3
-	github.com/go-vgo/robotgo v1.3.8
+	github.com/go-vgo/robotgo v1.3.9
 	gopkg.in/ini.v1 v1.68.0
 )
 
