@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"sync"
 
 	"github.com/sonjek/mouse-stay-up/internal/timewindow"
@@ -57,12 +59,16 @@ func NewConfig() (*Config, error) {
 		WorkingHoursInterval: workingHours10_19,
 	}
 
-	isRestored := config.LoadFileToStruct(configFilePath, appConfig)
-
-	if !isRestored {
+	// Only a missing file is replaced with defaults; any other error keeps
+	// the user's file intact.
+	err = config.LoadFileToStruct(configFilePath, appConfig)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
 		if err := saveConfig(appConfig); err != nil {
 			return nil, err
 		}
+	case err != nil:
+		return nil, fmt.Errorf("%s: %w", configFilePath, err)
 	}
 
 	// Validate once at startup, not on every iteration.

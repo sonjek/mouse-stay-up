@@ -76,20 +76,20 @@ func SaveStructToFile(configFilePath string, config any) error {
 }
 
 // LoadFileToStruct loads the config file into the struct.
-func LoadFileToStruct(configFilePath string, config any) bool {
+// A missing file yields an error matching os.ErrNotExist.
+func LoadFileToStruct(configFilePath string, config any) error {
 	if configFilePath == "" {
-		return false
+		return errors.New("config file path is empty")
 	}
 
 	cfg, err := ini.Load(configFilePath)
 	if err != nil {
-		return false
+		return fmt.Errorf("error loading config file: %w", err)
 	}
 
 	if err := cfg.MapTo(config); err != nil {
-		fmt.Printf("error mapping INI to config struct: %s", err.Error())
-		return false
+		return fmt.Errorf("error mapping INI to config struct: %w", err)
 	}
 
-	return true
+	return nil
 }

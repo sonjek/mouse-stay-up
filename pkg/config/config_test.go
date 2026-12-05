@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -39,8 +40,8 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	}
 
 	var got testConfig
-	if !LoadFileToStruct(path, &got) {
-		t.Fatal("LoadFileToStruct returned false")
+	if err := LoadFileToStruct(path, &got); err != nil {
+		t.Fatalf("LoadFileToStruct: %v", err)
 	}
 	if got != *want {
 		t.Errorf("round trip = %+v, want %+v", got, *want)
@@ -62,15 +63,29 @@ func TestSaveStructToFileMissingDir(t *testing.T) {
 
 func TestLoadFileToStructEmptyPath(t *testing.T) {
 	var got testConfig
-	if LoadFileToStruct("", &got) {
-		t.Error("expected false for empty path, got true")
+	if err := LoadFileToStruct("", &got); err == nil {
+		t.Error("expected error for empty path, got nil")
 	}
 }
 
 func TestLoadFileToStructMissingFile(t *testing.T) {
 	var got testConfig
-	if LoadFileToStruct(filepath.Join(t.TempDir(), "nope.conf"), &got) {
-		t.Error("expected false for missing file, got true")
+	err := LoadFileToStruct(filepath.Join(t.TempDir(), "nope.conf"), &got)
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("expected os.ErrNotExist for missing file, got %v", err)
+	}
+}
+
+func TestLoadFileToStructUnparsableFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.conf")
+	if err := os.WriteFile(path, []byte("no delimiter here\n"), 0o600); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+
+	var got testConfig
+	err := LoadFileToStruct(path, &got)
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		t.Errorf("expected parse error, got %v", err)
 	}
 }
 
@@ -89,8 +104,8 @@ func TestSaveStructToFileOverwritesAtomically(t *testing.T) {
 	}
 
 	var got testConfig
-	if !LoadFileToStruct(path, &got) {
-		t.Fatal("LoadFileToStruct returned false")
+	if err := LoadFileToStruct(path, &got); err != nil {
+		t.Fatalf("LoadFileToStruct: %v", err)
 	}
 	if got != *second {
 		t.Errorf("round trip after overwrite = %+v, want %+v", got, *second)
@@ -110,8 +125,8 @@ func TestLoadFileToStructIgnoresStaleWorkingHoursKey(t *testing.T) {
 	}
 
 	var got testConfig
-	if !LoadFileToStruct(path, &got) {
-		t.Fatal("LoadFileToStruct returned false")
+	if err := LoadFileToStruct(path, &got); err != nil {
+		t.Fatalf("LoadFileToStruct: %v", err)
 	}
 	if !got.Enabled || got.WorkingHoursInterval != "09:00-19:00" {
 		t.Errorf("loaded = %+v, want enabled=true interval=09:00-19:00", got)
